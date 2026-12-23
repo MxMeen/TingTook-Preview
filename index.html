@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="ทิ้งถูก">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700&family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700&family=Sarabun:wght@400;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 :root{--brand:#12805C;--brand-d:#0E6A4C;--ink:#14231B;--ink2:#33413A;--muted:#4F5E56;--line:#D5E6DC;--bg:#F2FAF5;--red:#C4161C;--red-bg:#FDE8E7;--amber:#8A5A00;--amber-bg:#FFF1CC;--yellow:#FFD54A;--head:'Prompt',system-ui,sans-serif;--body:'Sarabun',system-ui,sans-serif}
 *{box-sizing:border-box}
@@ -155,6 +155,27 @@ textarea{border:1px solid #C9D8CF;border-radius:12px;padding:10px 12px;font:400 
 .foot{text-align:center;font-size:13.5px;line-height:1.5;color:#55635B;margin:0}
 details.about summary{cursor:pointer;font:500 15px var(--head);color:var(--brand)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+#boot{margin:auto;width:min(90vw,386px);max-height:90dvh;padding:30px 24px 20px;border:0;border-radius:28px;color:var(--ink);background:white;text-align:center;box-shadow:0 16px 60px #063d2826}
+#boot::backdrop{background:#e8f8efef;backdrop-filter:blur(6px)}
+#boot h2{font:600 21px/1.45 var(--head);margin:18px 0 6px}
+#boot p{color:var(--muted);font-size:15px;line-height:1.6;margin:0 auto 20px}
+#boot .orbit{display:grid;place-items:center;position:relative;width:84px;height:84px;margin:0 auto 12px;background:var(--bg);border-radius:50%}
+.orbit svg{width:54px;height:54px}
+.orbit:after{content:"";position:absolute;inset:0;border:3px solid #d5f2df;border-top-color:var(--brand);border-radius:50%;animation:bootSpin 1.2s linear infinite}
+@keyframes bootSpin{to{transform:rotate(360deg)}}
+#boot[data-error] .orbit:after{animation:none;border-color:#e5a249}
+#boot progress{display:block;width:100%;height:9px;accent-color:var(--brand);border:0;border-radius:10px;overflow:hidden;background:#e5f2ea}
+#boot progress::-webkit-progress-bar{background:#e5f2ea}
+#boot progress::-webkit-progress-value{background:var(--brand);border-radius:9px}
+#boot progress:indeterminate{animation:bootPulse 1.4s infinite alternate;background:#71c7a2}
+#boot progress:indeterminate::-webkit-progress-bar{background:#71c7a2}
+@keyframes bootPulse{to{opacity:.35}}
+#bootLine{display:flex;justify-content:space-between;color:var(--brand-d);font:500 14px var(--head);margin-bottom:8px}
+#bootClose,#bootOpen{color:var(--brand-d);background:none;border:0;padding:12px;font:500 15px var(--head);cursor:pointer}
+#bootClose{margin-top:16px;background:#edf8f2;border-radius:16px;width:100%}#bootClose:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+#bootOpen{width:100%;background:#dff5e8;border-radius:14px;margin-bottom:10px}
+#bootRetry{width:100%}
+@media(prefers-reduced-motion:reduce){#boot .orbit:after,#boot progress{animation:none}}
 </style>
 </head>
 <body>
@@ -183,8 +204,18 @@ details.about summary{cursor:pointer;font:500 15px var(--head);color:var(--brand
 <symbol id="i-add" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></symbol>
 </svg>
 
+<dialog id="boot" aria-labelledby="bootTitle" aria-describedby="bootNote">
+<div class="orbit"><svg aria-hidden="true"><use href="#logo"/></svg></div>
+<strong style="font:600 18px var(--head);color:var(--brand-d)">ทิ้งถูก</strong>
+<div role="status" aria-live="polite"><h2 id="bootTitle">กำลังเตรียมระบบสแกน</h2>
+<p id="bootNote">ครั้งแรกต้องโหลดโมเดลประมาณ 16 MB<br>แนะนำให้เชื่อมต่อ Wi-Fi</p></div>
+<div id="bootLine"><span id="bootStage">ขั้นที่ 1 จาก 3</span><span id="bootPct"></span></div>
+<progress id="bootBar" max="100" aria-label="ความคืบหน้าการโหลดโมเดล"></progress>
+<button id="bootRetry" class="btn btn-pri" hidden>ลองอีกครั้ง</button>
+<button id="bootClose">ดูหน้าแรกระหว่างรอ</button>
+</dialog>
 <div class="app">
-<header class="top" id="top"></header>
+<header class="top" id="top"></header><button id="bootOpen" hidden>กำลังเตรียม AI</button>
 
 <!-- หน้าหลัก -->
 <main class="view" id="v-home">
@@ -321,7 +352,7 @@ details.about summary{cursor:pointer;font:500 15px var(--head);color:var(--brand
   </div>
 </dialog>
 
-<script src="tf.min.js"></script>
+
 
 <script>
 {
@@ -351,6 +382,7 @@ let hist=store.get("tt_hist2",[]);
 /* ---------- หน้าและการนำทาง ---------- */
 const TITLES={scan:"สแกนขยะ",result:"ผลการวิเคราะห์",hist:"ประวัติ"};
 function route(){
+  if(location.hash==="#scan"&&!bootReady&&!boot.open)boot.showModal();
   let v=(location.hash||"#home").slice(1);
   if(v==="types"){v="home"}
   if(v==="result"&&!last)v="scan";
@@ -365,27 +397,62 @@ function route(){
   if(location.hash==="#types"){requestAnimationFrame(()=>$("types").scrollIntoView())}else window.scrollTo(0,0);
   if(v!=="result")stopSpeak();
 }
-addEventListener("hashchange",route);route();
+addEventListener("hashchange",route);
 
 /* ---------- โหลดโมเดล ---------- */
 function setStat(cls,txt){$("stat").className="status "+cls;$("stat").lastElementChild.textContent=txt}
-function setProg(f){$("prog").firstElementChild.style.width=Math.round(f*100)+"%"}
+let bootReady=false;
+const boot=$("boot"),bar=$("bootBar");
+function phase(n,title,note){
+  $("bootStage").textContent="ขั้นที่ "+n+" จาก 3";
+  $("bootTitle").textContent=title;
+  $("bootOpen").textContent=title+" · ดูสถานะ";
+  if(note)$("bootNote").textContent=note;
+  bar.removeAttribute("value");$("bootPct").textContent="";
+  setStat("",title);
+}
+$("bootClose").onclick=()=>{boot.close();location.hash="#home"};
+$("bootOpen").onclick=()=>boot.showModal();
+$("bootRetry").onclick=()=>location.reload();
+boot.onclose=()=>{$("bootOpen").hidden=bootReady};
+boot.showModal();route();
+function setProg(f){const pct=Math.floor(f*100);bar.value=pct;$("bootPct").textContent=pct+"%";$("prog").firstElementChild.style.width=Math.round(f*100)+"%"}
 async function loadModel(){
+  syncScanControls();
+  await new Promise((ok,fail)=>{const script=document.createElement("script");script.src="tf.min.js";script.onload=ok;script.onerror=fail;document.head.append(script)});
   if(!window.tf)throw new Error("โหลดตัวประมวลผลไม่สำเร็จ ลองเปิดใหม่อีกครั้ง");
+  phase(2,"กำลังโหลดโมเดล AI");
   const response=await fetch(MODEL_PATH+"run04-meta.json",{cache:"no-cache"});
   if(!response.ok)throw new Error("โหลดข้อมูลกำกับโมเดลไม่สำเร็จ");
   meta=await response.json();
   validateMetadata(meta);
   $("modelInfo").textContent=`โมเดล: ${meta.model} · 7 คลาส`;
   setStat("","กำลังโหลดโมเดล (ประมาณ 16 MB เฉพาะครั้งแรก)");
-  model=await tf.loadGraphModel(MODEL_PATH+"run04-model.json",{onProgress:f=>{setProg(f);setStat("",`กำลังโหลดโมเดล ${Math.round(f*100)}% (เฉพาะครั้งแรก)`)}});
-  tf.tidy(()=>{
-    const output=model.predict(tf.zeros([1,meta.imageSize,meta.imageSize,3]));
-    if(output.shape[1]!==meta.classIds.length)throw new Error("จำนวนคลาสของโมเดลไม่ตรงกับข้อมูลกำกับ");
-  });
-  $("prog").hidden=true;setStat("ok","พร้อมใช้งาน · ประมวลผลในเครื่อง");
+  model=await tf.loadGraphModel(MODEL_PATH+"run04-model.json",{onProgress:f=>{setProg(f);setStat("","กำลังโหลดโมเดล "+bar.value+"%")}});
+  phase(3,"กำลังเริ่มใช้งาน AI","โหลดไฟล์ครบแล้ว กำลังทดสอบการประมวลผลบนเครื่องของคุณ");
+  $("prog").hidden=true;
+  await tf.nextFrame();await tf.nextFrame();
+  const output=tf.tidy(()=>model.predict(tf.zeros([1,meta.imageSize,meta.imageSize,3])));
+  try{
+    if(output.shape[1]!==meta.classIds.length)throw new Error("จำนวนคลาสไม่ตรง");
+    await output.data();
+  }finally{output.dispose()}
+  bootReady=true;syncScanControls();setStat("ok","พร้อมใช้งาน · ประมวลผลในเครื่อง");
+  $("bootOpen").hidden=true;boot.close();
 }
-ready=loadModel().catch(e=>{$("prog").hidden=true;setStat("bad","โหลดโมเดลไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วเปิดแอพใหม่");throw e});
+const loadingTimer=setTimeout(()=>{if(!bootReady){
+  $("bootNote").textContent="ใช้เวลานานกว่าปกติ ตรวจสอบอินเทอร์เน็ต หรือดูหน้าแรกระหว่างรอได้";
+  $("bootRetry").hidden=false;
+}},45000);
+ready=loadModel().catch(e=>{
+  boot.setAttribute("data-error","");
+  $("bootTitle").textContent="ยังเริ่มระบบสแกนไม่ได้";
+  $("bootNote").textContent="ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต แล้วลองอีกครั้ง";
+  for(const id of ["bootBar","bootLine","prog"])$(id).hidden=true;
+  $("bootRetry").hidden=false;$("bootClose").textContent="กลับหน้าแรก";
+  $("bootOpen").textContent="โหลด AI ไม่สำเร็จ · ลองอีกครั้ง";
+  setStat("bad","โหลดไม่สำเร็จ กดปุ่มด้านบนเพื่อลองอีกครั้ง");throw e;
+}).finally(()=>clearTimeout(loadingTimer));
 ready.catch(()=>{});
 
 function shrink(file,max){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const sc=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement("canvas");c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(img.src);res(c)};img.onerror=()=>rej(new Error("เปิดรูปนี้ไม่ได้ ลองรูปอื่น หรือถ่ายใหม่"));img.src=URL.createObjectURL(file)})}
@@ -526,15 +593,16 @@ $("clearHist").onclick=()=>{hist=[];store.set("tt_hist2",hist);renderHist()};
 
 /* ---------- วิเคราะห์รูป ---------- */
 function syncScanControls(){
-  for(const id of ["inCam","inGal"])$(id).disabled=busy;
+  const locked=busy||!bootReady;
+  for(const id of ["inCam","inGal"])$(id).disabled=locked;
   document.querySelectorAll('label[for="inCam"],label[for="inGal"]').forEach(label=>{
-    label.setAttribute("aria-disabled",String(busy));
-    label.tabIndex=busy?-1:0;
+    label.setAttribute("aria-disabled",String(locked));
+    label.tabIndex=locked?-1:0;
   });
 }
 function scanPhase(text){$("scanPhase").textContent=text}
 async function handle(file){
-  if(!file||busy)return;
+  if(!file||busy||!bootReady)return;
   busy=true;
   syncScanControls();
   $("scanLoading").hidden=false;
