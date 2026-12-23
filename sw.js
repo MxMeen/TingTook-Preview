@@ -1,12 +1,12 @@
 // แคชไฟล์แอพและโมเดลไว้ในเครื่อง ใช้งานได้แม้ไม่มีอินเทอร์เน็ต
-const VERSION = "tingtook-preview-v2-1";
-const CORE = ["./", "index.html", "tf.min.js", "model-compat.js", "manifest.webmanifest",
+const VERSION = "tingtook-preview-run04-1";
+const CORE = ["./", "index.html", "tf.min.js",  "manifest.webmanifest",
   "icon-192.png", "apple-touch-icon.png", "favicon-32.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("tingtook-preview-v2-") && k !== VERSION).map(k => caches.delete(k))))
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => (k.startsWith("tingtook-preview-v2-")||k.startsWith("tingtook-preview-run04-")) && k !== VERSION).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 self.addEventListener("fetch", e => {

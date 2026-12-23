@@ -309,9 +309,9 @@ details.about summary{cursor:pointer;font:500 15px var(--head);color:var(--brand
     <label class="opt"><input type="radio" name="truth" value="other"><span><b>ไม่ใช่ขยะ หรือรูปไม่ชัด</b></span></label>
     <label style="display:flex;flex-direction:column;gap:6px;font-size:15px"><span class="h" style="font-family:var(--head);font-weight:500">บอกเพิ่มเติม (ไม่บังคับ)</span>
       <textarea id="repNote" rows="2" maxlength="300" placeholder="เช่น ชื่อสิ่งของ หรือยี่ห้อ"></textarea></label>
-    <label class="consent"><input type="checkbox" id="repConsent">ส่งรูปนี้ให้ทีมวิจัยใช้ปรับปรุงแอพ (ไม่เก็บชื่อหรือข้อมูลส่วนตัว)</label>
+    <label class="consent"><input type="checkbox" id="repConsent">บันทึกรูปนี้ในเครื่องเพื่อรายงานผลผิด (ไม่เก็บชื่อหรือข้อมูลส่วนตัว)</label>
     <p class="note" id="repMsg" role="alert"></p>
-    <button class="btn btn-pri" type="submit" id="repSend">ส่งแจ้งแก้ไข</button>
+    <button class="btn btn-pri" type="submit" id="repSend">บันทึกในเครื่อง</button>
   </form>
   <div class="done" id="repDone" hidden>
     <span class="ok"><svg class="i"><use href="#i-check"/></svg></span>
@@ -322,7 +322,7 @@ details.about summary{cursor:pointer;font:500 15px var(--head);color:var(--brand
 </dialog>
 
 <script src="tf.min.js"></script>
-<script src="model-compat.js"></script>
+
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -341,7 +341,7 @@ function validateMetadata(config){
     ||!ids.every(id=>config.classIds.includes(id))
     ||!Array.isArray(config.hazardousClassIds)||config.hazardousClassIds.length!==expectedHazards.length
     ||!expectedHazards.every(id=>config.hazardousClassIds.includes(id))
-    ||config.imageSize!==224||config.normalization!=="[-1,1]"
+    ||config.imageSize!==224||config.normalization!=="[0,255]"||config.resize!=="pad"||config.format!=="graph"
     ||!validThreshold(config.hazardThreshold)
     ||!expectedHazards.every(id=>config.categoryThresholds?.[id]===null||validThreshold(config.categoryThresholds?.[id])))
     throw new Error("ข้อมูลกำกับโมเดล 7 คลาสไม่ถูกต้อง");
@@ -372,13 +372,13 @@ function setStat(cls,txt){$("stat").className="status "+cls;$("stat").lastElemen
 function setProg(f){$("prog").firstElementChild.style.width=Math.round(f*100)+"%"}
 async function loadModel(){
   if(!window.tf)throw new Error("โหลดตัวประมวลผลไม่สำเร็จ ลองเปิดใหม่อีกครั้ง");
-  const response=await fetch(MODEL_PATH+"metadata.json",{cache:"no-cache"});
+  const response=await fetch(MODEL_PATH+"run04-meta.json",{cache:"no-cache"});
   if(!response.ok)throw new Error("โหลดข้อมูลกำกับโมเดลไม่สำเร็จ");
   meta=await response.json();
   validateMetadata(meta);
   $("modelInfo").textContent=`โมเดล: ${meta.model} · 7 คลาส`;
   setStat("","กำลังโหลดโมเดล (ประมาณ 16 MB เฉพาะครั้งแรก)");
-  model=await tf.loadLayersModel(MODEL_PATH+"model.json",{onProgress:f=>{setProg(f);setStat("",`กำลังโหลดโมเดล ${Math.round(f*100)}% (เฉพาะครั้งแรก)`)}});
+  model=await tf.loadGraphModel(MODEL_PATH+"run04-model.json",{onProgress:f=>{setProg(f);setStat("",`กำลังโหลดโมเดล ${Math.round(f*100)}% (เฉพาะครั้งแรก)`)}});
   tf.tidy(()=>{
     const output=model.predict(tf.zeros([1,meta.imageSize,meta.imageSize,3]));
     if(output.shape[1]!==meta.classIds.length)throw new Error("จำนวนคลาสของโมเดลไม่ตรงกับข้อมูลกำกับ");
@@ -401,8 +401,23 @@ function predict(canvas){
   const size=meta.imageSize;
   return tf.tidy(()=>{
     const pixels=tf.browser.fromPixels(canvas,3).toFloat();
-    const resized=tf.image.resizeBilinear(pixels,[size,size],false,true);
-    const input=resized.div(127.5).sub(1).expandDims(0);
+    // Match resize_with_pad using a separable antialiased triangle filter.
+    const scale=size/Math.max(canvas.height,canvas.width);
+    const h=Math.max(1,Math.floor(canvas.height*scale)),w=Math.max(1,Math.floor(canvas.width*scale));
+    const top=Math.max(0,Math.floor((size-canvas.height*scale)/2)),left=Math.max(0,Math.floor((size-canvas.width*scale)/2));
+    function filter(n,out){
+      const weights=new Float32Array(n*out),step=n/out,r=Math.max(1,step);
+      for(let j=0;j<out;j++){
+        const mid=(j+.5)*step-.5,lo=Math.max(0,Math.ceil(mid-r)),hi=Math.min(n-1,Math.floor(mid+r));
+        let total=0;
+        for(let i=lo;i<=hi;i++)total+=(weights[j*n+i]=Math.max(0,1-Math.abs(i-mid)/r));
+        for(let i=lo;i<=hi;i++)weights[j*n+i]/=total;
+      }
+      return tf.tensor2d(weights,[out,n]);
+    }
+    const rows=filter(canvas.height,h).matMul(pixels.reshape([canvas.height,-1])).reshape([h,canvas.width,3]);
+    const resized=filter(canvas.width,w).matMul(rows.transpose([1,0,2]).reshape([canvas.width,-1])).reshape([w,h,3]).transpose([1,0,2]);
+    const input=tf.pad(resized,[[top,size-h-top],[left,size-w-left],[0,0]]).expandDims(0);
     return model.predict(input).dataSync();
   });
 }
@@ -449,7 +464,7 @@ function showResult(r){
   $("resImg").src=r.big;
   $("resBody").style.display="contents";
   $("resBody").innerHTML=`
-  <div class="verdict ${r.z}"><span class="vi">${ic(x.icon)}</span><div><small>ผลการวิเคราะห์</small><b class="t">${title}</b><span class="s">${x.s}</span></div></div>
+  <div class="verdict ${r.z}"><span class="vi">${ic(x.icon)}</span><div><small>ผลทดลอง AI · ตรวจสอบชนิดขยะก่อนทิ้ง</small><b class="t">${title}</b><span class="s">${x.s}</span></div></div>
   <button class="speak" id="speak" type="button" hidden>${ic("sound")}ฟังผลเป็นเสียง</button>
   <div class="card category-card">
     <div id="disposal" class="disposal" aria-live="polite"></div>
@@ -529,7 +544,7 @@ async function handle(file){
   $("scanErr").innerHTML="";
   $("preview").src=URL.createObjectURL(file);$("preview").hidden=false;$("frame").classList.add("has","busy");
   try{
-    const c=await shrink(file,512);
+    const c=await shrink(file,480);
     await ready;
     scanPhase("กำลังวิเคราะห์ภาพ…");
     await tf.nextFrame();
