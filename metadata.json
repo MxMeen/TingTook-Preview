@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 2,
+  "model": "EfficientNet-B0",
+  "task": "waste-7class",
+  "classIds": [
+    "C0",
+    "C1",
+    "C2",
+    "C3",
+    "C4",
+    "C5",
+    "C6"
+  ],
+  "labels": [
+    "ขยะไม่อันตราย",
+    "หลอดไฟ",
+    "ถ่านและแบตเตอรี่",
+    "ภาชนะสารเคมี",
+    "ยาและเวชภัณฑ์",
+    "อิเล็กทรอนิกส์",
+    "แผงยาเปล่า"
+  ],
+  "hazardousClassIds": [
+    "C1",
+    "C2",
+    "C3",
+    "C4",
+    "C5"
+  ],
+  "nonHazardousClassIds": [
+    "C0",
+    "C6"
+  ],
+  "imageSize": 224,
+  "normalization": "[-1,1]",
+  "hazardThreshold": 0.65,
+  "categoryThresholds": {
+    "C1": 0.0,
+    "C2": 0.8,
+    "C3": 0.9,
+    "C4": 0.84,
+    "C5": 0.68
+  },
+  "source": "efficientnetb0_7class.h5",
+  "run": "efficientnetb0_7class_20261206_081245",
+  "customLayers": [
+    "FixedChannelScale"
+  ]
+}
