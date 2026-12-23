@@ -176,6 +176,16 @@ details.about summary{cursor:pointer;font:500 15px var(--head);color:var(--brand
 #bootOpen{width:100%;background:#dff5e8;border-radius:14px;margin-bottom:10px}
 #bootRetry{width:100%}
 @media(prefers-reduced-motion:reduce){#boot .orbit:after,#boot progress{animation:none}}
+#iosInstall{width:100%;text-align:left;color:var(--ink);font:inherit;cursor:pointer;touch-action:manipulation}
+#iosInstall strong{display:block;color:var(--brand-d);font:600 16px var(--head)}
+#iosInstall span{flex:1;line-height:1.45}
+#iosInstall small{font-size:14px;color:var(--muted)}
+#iosGuide ol{padding-left:24px;margin:0;line-height:1.6}
+#iosGuide li+li{margin-top:10px}
+#iosGuide li::marker{font-weight:bold;color:var(--brand)}
+#iosGuide p{margin:0;color:var(--muted);font-size:15px}
+#iosGuide .i,#iosInstall .i{color:var(--brand);vertical-align:middle}
+#iosGuide input{width:100%;font-size:16px}
 </style>
 </head>
 <body>
@@ -226,6 +236,11 @@ details.about summary{cursor:pointer;font:500 15px var(--head);color:var(--brand
     <svg class="deco" aria-hidden="true"><use href="#logo"/></svg>
   </section>
 
+  <button class="card install" id="iosInstall" type="button" hidden aria-haspopup="dialog" aria-controls="iosGuide">
+    <svg class="i" aria-hidden="true"><use href="#i-add"/></svg>
+    <span><strong>เพิ่มทิ้งถูกบนหน้าจอโฮม</strong><small>แตะดูวิธีเพิ่มผ่าน Safari</small></span>
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+  </button>
   <div class="card install" id="install" hidden>
     <svg class="i" style="color:var(--brand)"><use href="#i-add"/></svg>
     <p id="installText">เพิ่มทิ้งถูกไว้บนหน้าจอหลัก เปิดได้ในแตะเดียว</p>
@@ -322,6 +337,21 @@ details.about summary{cursor:pointer;font:500 15px var(--head);color:var(--brand
   <a href="#hist" data-v="hist"><svg class="i"><use href="#i-hist"/></svg>ประวัติ</a>
 </div></nav>
 
+<dialog class="sheet" id="iosGuide" aria-labelledby="iosTitle">
+<form method="dialog">
+  <span class="grab"></span>
+  <div class="shead"><h2 id="iosTitle">เพิ่มทิ้งถูกบนหน้าจอโฮม</h2><button class="back" aria-label="ปิด"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div id="iosExternal" hidden><p>หากเปิดจาก LINE หรือแอปอื่น ให้คัดลอกลิงก์แล้ววางใน Safari ก่อน</p>
+  <button class="btn btn-sec" style="width:100%;margin-top:8px" type="button" id="iosCopy" aria-live="polite">คัดลอกลิงก์</button>
+  <input id="iosLink" aria-label="ลิงก์ทิ้งถูก" hidden readonly></div>
+  <ol>
+  <li>เปิดหน้านี้ใน <b>Safari</b> แตะปุ่ม <b>แชร์</b> <svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V2m-5 5 5-5 5 5M7 10H4v12h16V10h-3"/></svg> ถ้าไม่เห็น ให้แตะเมนู <b>•••</b> แล้วเลือก <b>แชร์</b></li>
+  <li>เลื่อนลงแล้วเลือก <b>เพิ่มไปยังหน้าจอโฮม</b></li>
+  <li>เปิด <b>เปิดเป็นแอปหน้าเว็บ</b> หากมีตัวเลือกนี้ แล้วแตะ <b>เพิ่ม</b></li>
+  </ol>
+  <p>หาเมนูไม่เจอ? เลื่อนไปท้ายรายการแชร์ แตะ “แก้ไขการทำงาน” แล้วเพิ่ม “เพิ่มไปยังหน้าจอโฮม”</p>
+  <button class="btn btn-pri">เข้าใจแล้ว</button>
+</form></dialog>
 <dialog class="sheet" id="report" aria-labelledby="repTitle">
   <form id="repForm" method="dialog">
     <span class="grab" aria-hidden="true"></span>
@@ -689,7 +719,7 @@ ready.then(()=>sendQueued()).catch(()=>{});
 /* ---------- เพิ่มไปหน้าจอหลัก ---------- */
 const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;
 let deferred=null;
-addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;if(!standalone){$("install").hidden=false;$("installBtn").hidden=false}});
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;if(!standalone&&!appleMobile){$("install").hidden=false;$("installBtn").hidden=false}});
 $("installBtn").onclick=async()=>{
   const button=$("installBtn");
   if(!deferred||button.disabled)return;
@@ -701,8 +731,17 @@ $("installBtn").onclick=async()=>{
   try{await prompt.prompt();await prompt.userChoice;}
   catch{}finally{button.disabled=false;button.textContent=originalText;$("install").hidden=true;}
 };
-if(!standalone&&/iphone|ipad|ipod/i.test(navigator.userAgent)&&!/line\//i.test(navigator.userAgent)){
-  $("installText").innerHTML='เพิ่มไว้หน้าจอหลัก: แตะปุ่ม <b>แชร์</b> ด้านล่างของ Safari แล้วเลือก <b>"เพิ่มไปยังหน้าจอโฮม"</b>';$("install").hidden=false;
+const appleMobile=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+if(appleMobile&&!standalone){
+  const guide=$("iosGuide"),ua=navigator.userAgent;
+  $("iosInstall").hidden=false;
+  $("iosInstall").onclick=()=>guide.showModal();
+  $("iosExternal").hidden=/Safari\//i.test(ua)&&!/Line\/|FBAN|FBAV|Instagram|CriOS|FxiOS|EdgiOS|GSA\//i.test(ua);
+  $("iosCopy").onclick=async()=>{
+    const url=new URL("./",location.href).href;
+    try{await navigator.clipboard.writeText(url);$("iosCopy").textContent="คัดลอกแล้ว · วางใน Safari"}
+    catch{const link=$("iosLink");link.value=url;link.hidden=false;link.focus();link.select();$("iosCopy").textContent="แตะค้างที่ลิงก์เพื่อคัดลอก"}
+  };
 }
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
